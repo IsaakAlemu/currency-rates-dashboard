@@ -1,6 +1,17 @@
+import { useState } from 'react';
 import { ConverterCard } from './components/ConverterCard';
+import { TrendChartCard } from './components/TrendChartCard';
+import type { CurrencyCode } from './services/frankfurter';
 
 export function App() {
+  const [fromCurrency, setFromCurrency] = useState<CurrencyCode>('USD');
+  const [toCurrency, setToCurrency] = useState<CurrencyCode>('ETB');
+
+  const handleSwapCurrencies = () => {
+    setFromCurrency(toCurrency);
+    setToCurrency(fromCurrency);
+  };
+
   return (
     <div className="flex min-h-screen flex-col bg-[#070B12] text-[#F8FAFC] antialiased selection:bg-[#1677FF]/30 selection:text-white">
       {/* Top Header */}
@@ -33,8 +44,21 @@ export function App() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto flex w-full max-w-[1200px] flex-1 items-center justify-center px-4 py-8 sm:px-6 sm:py-12">
-        <ConverterCard />
+      <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 sm:px-6 sm:py-10">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          <div className="order-1 lg:order-2 lg:col-span-4">
+            <ConverterCard
+              fromCurrency={fromCurrency}
+              toCurrency={toCurrency}
+              onFromCurrencyChange={setFromCurrency}
+              onToCurrencyChange={setToCurrency}
+              onSwapCurrencies={handleSwapCurrencies}
+            />
+          </div>
+          <div className="order-2 lg:order-1 lg:col-span-8">
+            <TrendChartCard fromCurrency={fromCurrency} toCurrency={toCurrency} />
+          </div>
+        </div>
       </main>
 
       {/* Footer */}

@@ -29,14 +29,26 @@ function sanitizeAmountInput(raw: string): string {
   return cleaned.slice(0, dotIndex + 1) + cleaned.slice(dotIndex + 1).replace(/\./g, '');
 }
 
-export function ConverterCard() {
+interface ConverterCardProps {
+  fromCurrency: CurrencyCode;
+  toCurrency: CurrencyCode;
+  onFromCurrencyChange: (currency: CurrencyCode) => void;
+  onToCurrencyChange: (currency: CurrencyCode) => void;
+  onSwapCurrencies: () => void;
+}
+
+export function ConverterCard({
+  fromCurrency,
+  toCurrency,
+  onFromCurrencyChange,
+  onToCurrencyChange,
+  onSwapCurrencies,
+}: ConverterCardProps) {
   const amountInputId = useId();
   const fromSelectId = useId();
   const toSelectId = useId();
 
   const [amountInput, setAmountInput] = useState<string>('100');
-  const [fromCurrency, setFromCurrency] = useState<CurrencyCode>('USD');
-  const [toCurrency, setToCurrency] = useState<CurrencyCode>('ETB');
 
   const [rateResult, setRateResult] = useState<{
     requestKey: string;
@@ -79,11 +91,6 @@ export function ConverterCard() {
   const numericAmount = Number.isFinite(parsedAmount) && parsedAmount >= 0 ? parsedAmount : 0;
   const convertedValue = rateData ? numericAmount * rateData.rate : null;
 
-  const handleSwap = () => {
-    setFromCurrency(toCurrency);
-    setToCurrency(fromCurrency);
-  };
-
   const handleRetry = () => {
     setRetryCount((prev) => prev + 1);
   };
@@ -91,7 +98,7 @@ export function ConverterCard() {
   return (
     <section
       aria-labelledby="converter-heading"
-      className="w-full max-w-[480px] rounded-2xl border border-[#1E2634] bg-[#0D121B] p-5 shadow-[0_20px_50px_rgba(0,0,0,0.45)] sm:p-6"
+      className="mx-auto w-full max-w-[480px] rounded-2xl border border-[#1E2634] bg-[#0D121B] p-5 shadow-[0_20px_50px_rgba(0,0,0,0.45)] sm:p-6 lg:max-w-none"
     >
       <div className="mb-5 flex items-center justify-between">
         <h2 id="converter-heading" className="text-lg font-semibold tracking-tight text-white">
@@ -126,7 +133,7 @@ export function ConverterCard() {
               id={fromSelectId}
               label="From currency"
               value={fromCurrency}
-              onChange={setFromCurrency}
+              onChange={onFromCurrencyChange}
             />
           </div>
         </div>
@@ -135,7 +142,7 @@ export function ConverterCard() {
         <div className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2">
           <button
             type="button"
-            onClick={handleSwap}
+            onClick={onSwapCurrencies}
             aria-label="Swap currencies"
             title="Swap currencies"
             className="pointer-events-auto flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-[#2A3548] bg-[#0D121B] text-[#E2E8F0] shadow-md transition-all hover:border-[#1677FF] hover:bg-[#141C2B] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1677FF] active:scale-95"
@@ -189,7 +196,7 @@ export function ConverterCard() {
               id={toSelectId}
               label="To currency"
               value={toCurrency}
-              onChange={setToCurrency}
+              onChange={onToCurrencyChange}
             />
           </div>
         </div>
