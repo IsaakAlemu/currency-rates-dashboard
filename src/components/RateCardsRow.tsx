@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
-  CURRENCY_META,
   fetchHistoricalRates,
+  getCurrencyBadgeStyle,
+  isNoRateDataError,
   type CurrencyCode,
   type HistoricalRatePoint,
 } from '../services/frankfurter';
@@ -49,12 +50,14 @@ function usePair30D(base: CurrencyCode, quote: CurrencyCode) {
     requestKey: string;
     points: HistoricalRatePoint[];
     error: string | null;
+    noData: boolean;
   } | null>(null);
 
   const currentKey = `${base}_${quote}_30D_${retryCount}`;
   const isLoading = result?.requestKey !== currentKey;
   const points = !isLoading ? (result?.points ?? []) : [];
   const error = !isLoading ? (result?.error ?? null) : null;
+  const noData = !isLoading && Boolean(result?.noData);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -66,14 +69,23 @@ function usePair30D(base: CurrencyCode, quote: CurrencyCode) {
     })
       .then((fetched) => {
         if (!controller.signal.aborted) {
-          setResult({ requestKey, points: fetched, error: null });
+          setResult({ requestKey, points: fetched, error: null, noData: false });
         }
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
+        if (isNoRateDataError(err)) {
+          setResult({
+            requestKey,
+            points: [],
+            error: 'No rate data available for this pair',
+            noData: true,
+          });
+          return;
+        }
         const message =
           err instanceof Error && err.message ? err.message : 'Failed to load rate.';
-        setResult({ requestKey, points: [], error: message });
+        setResult({ requestKey, points: [], error: message, noData: false });
       });
 
     return () => controller.abort();
@@ -83,6 +95,7 @@ function usePair30D(base: CurrencyCode, quote: CurrencyCode) {
     isLoading,
     points,
     error,
+    noData,
     retry: () => setRetryCount((c) => c + 1),
   };
 }
@@ -151,9 +164,9 @@ function SmallRateCard({
   isSelected: boolean;
   onSelect: () => void;
 }) {
-  const { isLoading, points, error, retry } = usePair30D(base, quote);
-  const baseMeta = CURRENCY_META[base];
-  const quoteMeta = CURRENCY_META[quote];
+  const { isLoading, points, error, noData, retry } = usePair30D(base, quote);
+  const baseBadge = getCurrencyBadgeStyle(base);
+  const quoteBadge = getCurrencyBadgeStyle(quote);
 
   if (isLoading) {
     return (
@@ -174,6 +187,28 @@ function SmallRateCard({
     );
   }
 
+  if (noData) {
+    return (
+      <div
+        role="status"
+        className="flex min-h-[156px] flex-col justify-between rounded-2xl border border-[#1E2634] bg-[#0D121B] p-4 sm:p-5"
+      >
+        <div className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className={`flex h-6 w-6 items-center justify-center rounded-full text-[9px] font-bold ${baseBadge.badgeBg} ${baseBadge.badgeText}`}
+          >
+            {base}
+          </span>
+          <span className="text-sm font-semibold text-white">
+            {base} to {quote}
+          </span>
+        </div>
+        <p className="text-xs text-[#94A3B8]">No rate data available for this pair</p>
+      </div>
+    );
+  }
+
   if (error || points.length === 0) {
     return (
       <div
@@ -184,9 +219,9 @@ function SmallRateCard({
         <div className="flex items-center gap-2">
           <span
             aria-hidden="true"
-            className={`flex h-6 w-6 items-center justify-center rounded-full text-[9px] font-bold ${baseMeta.badgeBg} ${baseMeta.badgeText}`}
+            className={`flex h-6 w-6 items-center justify-center rounded-full text-[9px] font-bold ${baseBadge.badgeBg} ${baseBadge.badgeText}`}
           >
-            {baseMeta.code}
+            {base}
           </span>
           <span className="text-sm font-semibold text-white">
             {base} to {quote}
@@ -230,14 +265,14 @@ function SmallRateCard({
       <div className="flex items-center gap-2.5">
         <div className="flex items-center" aria-hidden="true">
           <span
-            className={`flex h-6 w-6 items-center justify-center rounded-full text-[9px] font-bold ${baseMeta.badgeBg} ${baseMeta.badgeText}`}
+            className={`flex h-6 w-6 items-center justify-center rounded-full text-[9px] font-bold ${baseBadge.badgeBg} ${baseBadge.badgeText}`}
           >
-            {baseMeta.code}
+            {base}
           </span>
           <span
-            className={`-ml-1.5 flex h-6 w-6 items-center justify-center rounded-full text-[9px] font-bold ring-2 ring-[#0D121B] ${quoteMeta.badgeBg} ${quoteMeta.badgeText}`}
+            className={`-ml-1.5 flex h-6 w-6 items-center justify-center rounded-full text-[9px] font-bold ring-2 ring-[#0D121B] ${quoteBadge.badgeBg} ${quoteBadge.badgeText}`}
           >
-            {quoteMeta.code}
+            {quote}
           </span>
         </div>
         <span className="text-sm font-semibold text-[#E2E8F0]">
@@ -275,7 +310,7 @@ function FeaturedBlueCard({
   onSelect: () => void;
 }) {
   const { base, quote } = FEATURED_PAIR;
-  const { isLoading, points, error, retry } = usePair30D(base, quote);
+  const { isLoading, points, error, noData, retry } = usePair30D(base, quote);
 
   if (isLoading) {
     return (
@@ -289,6 +324,18 @@ function FeaturedBlueCard({
           <div className="h-4 w-24 animate-pulse rounded bg-white/25 motion-reduce:animate-none" />
           <div className="h-6 w-28 animate-pulse rounded-lg bg-black/20 motion-reduce:animate-none" />
         </div>
+      </div>
+    );
+  }
+
+  if (noData) {
+    return (
+      <div
+        role="status"
+        className="flex min-h-[156px] flex-col justify-between rounded-2xl bg-gradient-to-br from-[#2563EB] via-[#1677FF] to-[#0E56D1] p-5 text-white shadow-[0_16px_40px_rgba(22,119,255,0.28)] sm:p-6"
+      >
+        <div className="text-sm font-medium text-white/90">USD to ETB</div>
+        <p className="text-sm text-white/90">No rate data available for this pair</p>
       </div>
     );
   }

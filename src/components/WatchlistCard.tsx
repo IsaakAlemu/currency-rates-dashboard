@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { pairKey, type CurrencyPair } from '../hooks/useWatchlist';
 import {
-  CURRENCY_META,
   fetchHistoricalRates,
+  getCurrencyBadgeStyle,
+  isNoRateDataError,
   type CurrencyCode,
   type HistoricalRatePoint,
 } from '../services/frankfurter';
@@ -21,7 +22,7 @@ const POPULAR_PAIRS: readonly CurrencyPair[] = [
 ];
 
 interface RowFetchState {
-  status: 'loading' | 'success' | 'error';
+  status: 'loading' | 'success' | 'error' | 'no-data';
   points: HistoricalRatePoint[];
   error: string | null;
 }
@@ -141,19 +142,19 @@ function SortIcon({ active, direction }: { active: boolean; direction: SortDirec
 }
 
 function PairBadges({ base, quote }: { base: CurrencyCode; quote: CurrencyCode }) {
-  const baseMeta = CURRENCY_META[base];
-  const quoteMeta = CURRENCY_META[quote];
+  const baseBadge = getCurrencyBadgeStyle(base);
+  const quoteBadge = getCurrencyBadgeStyle(quote);
   return (
-    <span className="flex items-center shrink-0" aria-hidden="true">
+    <span className="flex shrink-0 items-center" aria-hidden="true">
       <span
-        className={`flex h-6 w-6 items-center justify-center rounded-full text-[9px] font-bold ${baseMeta.badgeBg} ${baseMeta.badgeText}`}
+        className={`flex h-6 w-6 items-center justify-center rounded-full text-[9px] font-bold ${baseBadge.badgeBg} ${baseBadge.badgeText}`}
       >
-        {baseMeta.code}
+        {base.slice(0, 3)}
       </span>
       <span
-        className={`-ml-1.5 flex h-6 w-6 items-center justify-center rounded-full text-[9px] font-bold ring-2 ring-[#0D121B] ${quoteMeta.badgeBg} ${quoteMeta.badgeText}`}
+        className={`-ml-1.5 flex h-6 w-6 items-center justify-center rounded-full text-[9px] font-bold ring-2 ring-[#0D121B] ${quoteBadge.badgeBg} ${quoteBadge.badgeText}`}
       >
-        {quoteMeta.code}
+        {quote.slice(0, 3)}
       </span>
     </span>
   );
@@ -206,6 +207,17 @@ export function WatchlistCard({
         })
         .catch((err: unknown) => {
           if (controller.signal.aborted) return;
+          if (isNoRateDataError(err)) {
+            setRowStates((prev) => ({
+              ...prev,
+              [key]: {
+                status: 'no-data',
+                points: [],
+                error: 'No rate data available for this pair',
+              },
+            }));
+            return;
+          }
           const message =
             err instanceof Error && err.message ? err.message : 'Unable to load rate.';
           setRowStates((prev) => ({
@@ -460,6 +472,7 @@ export function WatchlistCard({
                     const state = rowStates[key];
                     const isLoading = !state || state.status === 'loading';
                     const isError = state?.status === 'error';
+                    const isNoData = state?.status === 'no-data';
                     const metrics = getPairMetrics(pair);
                     const isSelected = fromCurrency === pair.base && toCurrency === pair.quote;
                     const saved = isPairSaved(pair.base, pair.quote);
@@ -489,6 +502,8 @@ export function WatchlistCard({
                         <td className="py-3 pr-4 text-sm font-semibold text-white tabular-nums">
                           {isLoading ? (
                             <div className="h-4 w-20 animate-pulse rounded bg-[#232D3F] motion-reduce:animate-none" />
+                          ) : isNoData ? (
+                            <span className="text-xs font-normal text-[#94A3B8]">No data</span>
                           ) : isError ? (
                             <span className="text-xs font-normal text-red-300">Error</span>
                           ) : metrics ? (
@@ -500,6 +515,10 @@ export function WatchlistCard({
                         <td className="py-3 pr-4 text-sm tabular-nums">
                           {isLoading ? (
                             <div className="h-4 w-28 animate-pulse rounded bg-[#232D3F] motion-reduce:animate-none" />
+                          ) : isNoData ? (
+                            <span className="text-xs text-[#94A3B8]">
+                              No rate data available for this pair
+                            </span>
                           ) : isError ? (
                             <button
                               type="button"
@@ -536,7 +555,7 @@ export function WatchlistCard({
                         <td className="py-3 pr-4">
                           {isLoading ? (
                             <div className="h-6 w-[88px] animate-pulse rounded bg-[#1E2738] motion-reduce:animate-none" />
-                          ) : isError ? (
+                          ) : isError || isNoData ? (
                             <span className="text-xs text-[#64748B]">—</span>
                           ) : metrics ? (
                             <RowSparkline
@@ -561,7 +580,7 @@ export function WatchlistCard({
                           ) : (
                             <button
                               type="button"
-                              disabled={saved}
+                              disabled={saved || isNoData}
                               onClick={() => onSavePair(pair.base, pair.quote)}
                               aria-label={
                                 saved
@@ -592,6 +611,7 @@ export function WatchlistCard({
                 const state = rowStates[key];
                 const isLoading = !state || state.status === 'loading';
                 const isError = state?.status === 'error';
+                const isNoData = state?.status === 'no-data';
                 const metrics = getPairMetrics(pair);
                 const isSelected = fromCurrency === pair.base && toCurrency === pair.quote;
                 const saved = isPairSaved(pair.base, pair.quote);
@@ -621,6 +641,8 @@ export function WatchlistCard({
                       <div className="text-base font-bold text-white tabular-nums">
                         {isLoading ? (
                           <div className="h-5 w-16 animate-pulse rounded bg-[#232D3F] motion-reduce:animate-none" />
+                        ) : isNoData ? (
+                          <span className="text-xs font-normal text-[#94A3B8]">No data</span>
                         ) : isError ? (
                           <span className="text-xs font-normal text-red-300">Error</span>
                         ) : metrics ? (
@@ -636,6 +658,10 @@ export function WatchlistCard({
                           <div className="h-4 w-24 animate-pulse rounded bg-[#232D3F] motion-reduce:animate-none" />
                           <div className="h-6 w-20 animate-pulse rounded bg-[#1E2738] motion-reduce:animate-none" />
                         </>
+                      ) : isNoData ? (
+                        <span className="text-xs text-[#94A3B8]">
+                          No rate data available for this pair
+                        </span>
                       ) : isError ? (
                         <div className="flex w-full items-center justify-between gap-2">
                           <span className="text-xs text-red-300">Unable to load rate</span>
@@ -692,7 +718,7 @@ export function WatchlistCard({
                       ) : (
                         <button
                           type="button"
-                          disabled={saved}
+                          disabled={saved || isNoData}
                           onClick={() => onSavePair(pair.base, pair.quote)}
                           aria-label={
                             saved

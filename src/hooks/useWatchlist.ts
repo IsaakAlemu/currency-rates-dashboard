@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { CURRENCIES, type CurrencyCode } from '../services/frankfurter';
+import { type CurrencyCode } from '../services/frankfurter';
 
 export interface CurrencyPair {
   base: CurrencyCode;
@@ -10,7 +10,7 @@ export const WATCHLIST_MAX_ITEMS = 10;
 const WATCHLIST_STORAGE_KEY = 'birr_rates_watchlist_v1';
 
 function isValidCurrency(value: unknown): value is CurrencyCode {
-  return typeof value === 'string' && (CURRENCIES as readonly string[]).includes(value);
+  return typeof value === 'string' && /^[A-Z]{2,5}$/.test(value);
 }
 
 export function isSamePair(a: CurrencyPair, b: CurrencyPair): boolean {

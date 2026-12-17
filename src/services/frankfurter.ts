@@ -1,40 +1,75 @@
-export const CURRENCIES = ['ETB', 'USD', 'EUR', 'GBP'] as const;
+export const POPULAR_CURRENCY_CODES = ['ETB', 'USD', 'EUR', 'GBP'] as const;
 
-export type CurrencyCode = (typeof CURRENCIES)[number];
+export type CurrencyCode = string;
 
-export interface CurrencyMeta {
-  code: CurrencyCode;
+export interface CurrencyInfo {
+  code: string;
   name: string;
+  symbol?: string;
+}
+
+export const FALLBACK_CURRENCIES: readonly CurrencyInfo[] = [
+  { code: 'ETB', name: 'Ethiopian Birr', symbol: 'Br' },
+  { code: 'USD', name: 'US Dollar', symbol: '$' },
+  { code: 'EUR', name: 'Euro', symbol: '€' },
+  { code: 'GBP', name: 'British Pound', symbol: '£' },
+];
+
+export interface BadgeStyle {
   badgeBg: string;
   badgeText: string;
 }
 
-export const CURRENCY_META: Record<CurrencyCode, CurrencyMeta> = {
-  USD: {
-    code: 'USD',
-    name: 'US Dollar',
-    badgeBg: 'bg-[#1677FF]',
-    badgeText: 'text-white',
-  },
-  ETB: {
-    code: 'ETB',
-    name: 'Ethiopian Birr',
-    badgeBg: 'bg-[#10B981]',
-    badgeText: 'text-[#052E16]',
-  },
-  EUR: {
-    code: 'EUR',
-    name: 'Euro',
-    badgeBg: 'bg-[#6366F1]',
-    badgeText: 'text-white',
-  },
-  GBP: {
-    code: 'GBP',
-    name: 'British Pound',
-    badgeBg: 'bg-[#F59E0B]',
-    badgeText: 'text-[#1E1B06]',
-  },
+const KNOWN_BADGE_STYLES: Record<string, BadgeStyle> = {
+  USD: { badgeBg: 'bg-[#1677FF]', badgeText: 'text-white' },
+  ETB: { badgeBg: 'bg-[#10B981]', badgeText: 'text-[#052E16]' },
+  EUR: { badgeBg: 'bg-[#6366F1]', badgeText: 'text-white' },
+  GBP: { badgeBg: 'bg-[#F59E0B]', badgeText: 'text-[#1E1B06]' },
 };
+
+const PALETTE_BADGE_STYLES: readonly BadgeStyle[] = [
+  { badgeBg: 'bg-[#0EA5E9]', badgeText: 'text-[#082F49]' },
+  { badgeBg: 'bg-[#14B8A6]', badgeText: 'text-[#042F2E]' },
+  { badgeBg: 'bg-[#8B5CF6]', badgeText: 'text-white' },
+  { badgeBg: 'bg-[#EC4899]', badgeText: 'text-white' },
+  { badgeBg: 'bg-[#F97316]', badgeText: 'text-[#431407]' },
+  { badgeBg: 'bg-[#06B6D4]', badgeText: 'text-[#083344]' },
+  { badgeBg: 'bg-[#84CC16]', badgeText: 'text-[#1A2E05]' },
+  { badgeBg: 'bg-[#3B82F6]', badgeText: 'text-white' },
+];
+
+export function getCurrencyBadgeStyle(code: string): BadgeStyle {
+  const upper = code.toUpperCase();
+  if (KNOWN_BADGE_STYLES[upper]) {
+    return KNOWN_BADGE_STYLES[upper];
+  }
+  let hash = 0;
+  for (let i = 0; i < upper.length; i++) {
+    hash = (hash * 31 + upper.charCodeAt(i)) | 0;
+  }
+  const index = Math.abs(hash) % PALETTE_BADGE_STYLES.length;
+  return PALETTE_BADGE_STYLES[index];
+}
+
+export class NoRateDataError extends Error {
+  readonly isNoData = true;
+
+  constructor(message = 'No rate data available for this pair') {
+    super(message);
+    this.name = 'NoRateDataError';
+  }
+}
+
+export function isNoRateDataError(error: unknown): boolean {
+  return error instanceof NoRateDataError;
+}
+
+export function sanitizeAmountInput(raw: string): string {
+  const cleaned = raw.replace(/[^0-9.]/g, '');
+  const dotIndex = cleaned.indexOf('.');
+  if (dotIndex === -1) return cleaned;
+  return cleaned.slice(0, dotIndex + 1) + cleaned.slice(dotIndex + 1).replace(/\./g, '');
+}
 
 export interface ExchangeRateData {
   date: string;
@@ -62,18 +97,156 @@ interface CachedHistory {
   cachedAt: number;
 }
 
-const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+interface CachedCurrencies {
+  currencies: CurrencyInfo[];
+  cachedAt: number;
+}
+
+const RATE_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+const CURRENCIES_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+
 const STORAGE_KEY_PREFIX = 'birr_rates_v1_';
 const HISTORY_STORAGE_KEY_PREFIX = 'birr_rates_hist_v1_';
+const CURRENCIES_STORAGE_KEY = 'birr_rates_currencies_v1';
+
 const memoryCache = new Map<string, CachedRate>();
 const historyMemoryCache = new Map<string, CachedHistory>();
 const inFlightHistoryRequests = new Map<string, Promise<HistoricalRatePoint[]>>();
+
+let currenciesMemoryCache: CachedCurrencies | null = null;
+let inFlightCurrenciesRequest: Promise<CurrencyInfo[]> | null = null;
+
+function isValidCurrencyInfoList(value: unknown): value is CurrencyInfo[] {
+  if (!Array.isArray(value) || value.length === 0) return false;
+  return value.every(
+    (item) =>
+      typeof item === 'object' &&
+      item !== null &&
+      typeof (item as Record<string, unknown>).code === 'string' &&
+      typeof (item as Record<string, unknown>).name === 'string',
+  );
+}
+
+function readCurrenciesFromLocalStorage(): CachedCurrencies | null {
+  try {
+    const raw = window.localStorage.getItem(CURRENCIES_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null) return null;
+    const record = parsed as Record<string, unknown>;
+    if (typeof record.cachedAt !== 'number' || !Number.isFinite(record.cachedAt)) return null;
+    if (!isValidCurrencyInfoList(record.currencies)) return null;
+    if (Date.now() - record.cachedAt >= CURRENCIES_CACHE_TTL_MS) {
+      window.localStorage.removeItem(CURRENCIES_STORAGE_KEY);
+      return null;
+    }
+    return { currencies: record.currencies, cachedAt: record.cachedAt };
+  } catch {
+    return null;
+  }
+}
+
+function writeCurrenciesToLocalStorage(entry: CachedCurrencies): void {
+  try {
+    window.localStorage.setItem(CURRENCIES_STORAGE_KEY, JSON.stringify(entry));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function fetchCurrencies(options?: {
+  bypassCache?: boolean;
+}): Promise<CurrencyInfo[]> {
+  const now = Date.now();
+
+  if (!options?.bypassCache) {
+    if (
+      currenciesMemoryCache &&
+      now - currenciesMemoryCache.cachedAt < CURRENCIES_CACHE_TTL_MS
+    ) {
+      return currenciesMemoryCache.currencies;
+    }
+
+    const storageEntry = readCurrenciesFromLocalStorage();
+    if (storageEntry) {
+      currenciesMemoryCache = storageEntry;
+      return storageEntry.currencies;
+    }
+
+    if (inFlightCurrenciesRequest) {
+      return inFlightCurrenciesRequest;
+    }
+  }
+
+  const requestPromise = (async () => {
+    const response = await fetch('https://api.frankfurter.dev/v2/currencies');
+    if (!response.ok) {
+      throw new Error(`Unable to load currency list (HTTP ${response.status}).`);
+    }
+
+    const payload: unknown = await response.json();
+    if (!Array.isArray(payload)) {
+      throw new Error('Unexpected response format from currencies endpoint.');
+    }
+
+    const seen = new Set<string>();
+    const parsed: CurrencyInfo[] = [];
+
+    for (const item of payload) {
+      if (typeof item !== 'object' || item === null) continue;
+      const record = item as Record<string, unknown>;
+      const rawCode = record.iso_code;
+      const rawName = record.name;
+      const rawType = record.type;
+      const rawSymbol = record.symbol;
+
+      if (typeof rawCode !== 'string' || typeof rawName !== 'string') continue;
+      // Keep fiat currencies; ignore crypto/metals if type is provided
+      if (typeof rawType === 'string' && rawType !== 'currency') continue;
+
+      const code = rawCode.trim().toUpperCase();
+      const name = rawName.trim();
+      if (!/^[A-Z]{2,5}$/.test(code) || !name || seen.has(code)) continue;
+
+      seen.add(code);
+      parsed.push({
+        code,
+        name,
+        symbol: typeof rawSymbol === 'string' ? rawSymbol : undefined,
+      });
+    }
+
+    if (parsed.length === 0) {
+      throw new Error('Currency list was empty.');
+    }
+
+    parsed.sort((a, b) => a.code.localeCompare(b.code));
+
+    const entry: CachedCurrencies = { currencies: parsed, cachedAt: Date.now() };
+    currenciesMemoryCache = entry;
+    writeCurrenciesToLocalStorage(entry);
+    return parsed;
+  })();
+
+  if (!options?.bypassCache) {
+    inFlightCurrenciesRequest = requestPromise;
+    requestPromise.finally(() => {
+      inFlightCurrenciesRequest = null;
+    });
+  }
+
+  return requestPromise;
+}
 
 function getPairKey(base: CurrencyCode, quote: CurrencyCode): string {
   return `${base}_${quote}`;
 }
 
-function isValidCachedRate(value: unknown, base: CurrencyCode, quote: CurrencyCode): value is CachedRate {
+function isValidCachedRate(
+  value: unknown,
+  base: CurrencyCode,
+  quote: CurrencyCode,
+): value is CachedRate {
   if (typeof value !== 'object' || value === null) return false;
   const candidate = value as Record<string, unknown>;
   if (typeof candidate.cachedAt !== 'number' || !Number.isFinite(candidate.cachedAt)) return false;
@@ -96,7 +269,7 @@ function readFromLocalStorage(base: CurrencyCode, quote: CurrencyCode): CachedRa
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!isValidCachedRate(parsed, base, quote)) return null;
-    if (Date.now() - parsed.cachedAt >= CACHE_TTL_MS) {
+    if (Date.now() - parsed.cachedAt >= RATE_CACHE_TTL_MS) {
       window.localStorage.removeItem(`${STORAGE_KEY_PREFIX}${getPairKey(base, quote)}`);
       return null;
     }
@@ -136,7 +309,7 @@ export async function fetchExchangeRate(
 
   if (!options?.bypassCache) {
     const memEntry = memoryCache.get(key);
-    if (memEntry && now - memEntry.cachedAt < CACHE_TTL_MS) {
+    if (memEntry && now - memEntry.cachedAt < RATE_CACHE_TTL_MS) {
       return memEntry.data;
     }
 
@@ -150,13 +323,17 @@ export async function fetchExchangeRate(
   const url = `https://api.frankfurter.dev/v2/rate/${base.toLowerCase()}/${quote.toLowerCase()}`;
   const response = await fetch(url, { signal: options?.signal });
 
+  if (response.status === 404 || response.status === 422) {
+    throw new NoRateDataError('No rate data available for this pair');
+  }
+
   if (!response.ok) {
     throw new Error(`Unable to fetch exchange rate (HTTP ${response.status}).`);
   }
 
   const payload: unknown = await response.json();
   if (typeof payload !== 'object' || payload === null) {
-    throw new Error('Received an unexpected response from the exchange-rate service.');
+    throw new NoRateDataError('No rate data available for this pair');
   }
 
   const record = payload as Record<string, unknown>;
@@ -166,7 +343,7 @@ export async function fetchExchangeRate(
     record.rate <= 0 ||
     typeof record.date !== 'string'
   ) {
-    throw new Error('Exchange-rate data was incomplete or invalid.');
+    throw new NoRateDataError('No rate data available for this pair');
   }
 
   const data: ExchangeRateData = {
@@ -229,7 +406,7 @@ function readHistoryFromLocalStorage(key: string): CachedHistory | null {
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!isValidCachedHistory(parsed)) return null;
-    if (Date.now() - parsed.cachedAt >= CACHE_TTL_MS) {
+    if (Date.now() - parsed.cachedAt >= RATE_CACHE_TTL_MS) {
       window.localStorage.removeItem(`${HISTORY_STORAGE_KEY_PREFIX}${key}`);
       return null;
     }
@@ -262,7 +439,7 @@ export async function fetchHistoricalRates(
 
   if (!options?.bypassCache) {
     const memEntry = historyMemoryCache.get(cacheKey);
-    if (memEntry && now - memEntry.cachedAt < CACHE_TTL_MS) {
+    if (memEntry && now - memEntry.cachedAt < RATE_CACHE_TTL_MS) {
       return memEntry.points;
     }
 
@@ -286,13 +463,17 @@ export async function fetchHistoricalRates(
       signal: options?.bypassCache ? options.signal : undefined,
     });
 
+    if (response.status === 404 || response.status === 422) {
+      throw new NoRateDataError('No rate data available for this pair');
+    }
+
     if (!response.ok) {
       throw new Error(`Unable to fetch historical rates (HTTP ${response.status}).`);
     }
 
     const payload: unknown = await response.json();
     if (!Array.isArray(payload)) {
-      throw new Error('Received an unexpected response from the historical rates service.');
+      throw new NoRateDataError('No rate data available for this pair');
     }
 
     const points: HistoricalRatePoint[] = payload
@@ -309,7 +490,7 @@ export async function fetchHistoricalRates(
       .sort((a, b) => a.date.localeCompare(b.date));
 
     if (points.length === 0) {
-      throw new Error('No historical rate data was available for this range.');
+      throw new NoRateDataError('No rate data available for this pair');
     }
 
     const entry: CachedHistory = { points, cachedAt: Date.now() };

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import {
   CHART_RANGES,
   fetchHistoricalRates,
+  isNoRateDataError,
   type ChartRange,
   type CurrencyCode,
   type HistoricalRatePoint,
@@ -10,6 +11,8 @@ import {
 interface TrendChartCardProps {
   fromCurrency: CurrencyCode;
   toCurrency: CurrencyCode;
+  range: ChartRange;
+  onRangeChange: (range: ChartRange) => void;
 }
 
 function formatRateValue(rate: number): string {
@@ -57,11 +60,15 @@ function formatTooltipDate(isoDate: string): string {
   }).format(dateObj);
 }
 
-export function TrendChartCard({ fromCurrency, toCurrency }: TrendChartCardProps) {
+export function TrendChartCard({
+  fromCurrency,
+  toCurrency,
+  range,
+  onRangeChange,
+}: TrendChartCardProps) {
   const gradientId = useId();
   const chartContainerRef = useRef<HTMLDivElement | null>(null);
 
-  const [range, setRange] = useState<ChartRange>('30D');
   const [retryCount, setRetryCount] = useState<number>(0);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [size, setSize] = useState<{ width: number; height: number }>({
@@ -73,6 +80,7 @@ export function TrendChartCard({ fromCurrency, toCurrency }: TrendChartCardProps
     requestKey: string;
     points: HistoricalRatePoint[];
     error: string | null;
+    noData: boolean;
   } | null>(null);
 
   const isSameCurrency = fromCurrency === toCurrency;
@@ -80,6 +88,7 @@ export function TrendChartCard({ fromCurrency, toCurrency }: TrendChartCardProps
   const isLoading = !isSameCurrency && historyResult?.requestKey !== currentRequestKey;
   const points = !isSameCurrency && !isLoading ? (historyResult?.points ?? []) : [];
   const error = !isSameCurrency && !isLoading ? (historyResult?.error ?? null) : null;
+  const hasNoData = !isSameCurrency && !isLoading && Boolean(historyResult?.noData);
 
   useEffect(() => {
     const el = chartContainerRef.current;
@@ -110,17 +119,27 @@ export function TrendChartCard({ fromCurrency, toCurrency }: TrendChartCardProps
     })
       .then((fetchedPoints) => {
         if (!controller.signal.aborted) {
-          setHistoryResult({ requestKey, points: fetchedPoints, error: null });
+          setHistoryResult({ requestKey, points: fetchedPoints, error: null, noData: false });
           setActiveIndex(null);
         }
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
+        if (isNoRateDataError(err)) {
+          setHistoryResult({
+            requestKey,
+            points: [],
+            error: 'No rate data available for this pair',
+            noData: true,
+          });
+          setActiveIndex(null);
+          return;
+        }
         const message =
           err instanceof Error && err.message
             ? err.message
             : 'Could not load historical exchange rates.';
-        setHistoryResult({ requestKey, points: [], error: message });
+        setHistoryResult({ requestKey, points: [], error: message, noData: false });
         setActiveIndex(null);
       });
 
@@ -128,7 +147,7 @@ export function TrendChartCard({ fromCurrency, toCurrency }: TrendChartCardProps
   }, [fromCurrency, toCurrency, range, retryCount, isSameCurrency]);
 
   const handleRangeChange = (nextRange: ChartRange) => {
-    setRange(nextRange);
+    onRangeChange(nextRange);
     setActiveIndex(null);
   };
 
@@ -389,6 +408,13 @@ export function TrendChartCard({ fromCurrency, toCurrency }: TrendChartCardProps
               <div className="h-3 w-12 animate-pulse rounded bg-[#1E2738]" />
               <div className="h-3 w-12 animate-pulse rounded bg-[#1E2738]" />
             </div>
+          </div>
+        ) : hasNoData ? (
+          <div
+            role="status"
+            className="flex h-full items-center justify-center rounded-xl border border-dashed border-[#222B3B] bg-[#090D16]/60 px-4 text-center text-sm text-[#94A3B8]"
+          >
+            No rate data available for this pair
           </div>
         ) : error ? (
           <div
