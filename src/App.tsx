@@ -186,10 +186,10 @@ export function App() {
 
           <div className="min-w-0">
             <h1 className="text-lg font-bold tracking-tight text-white sm:text-xl">
-              Birr Rates
+              Currency Rates Dashboard
             </h1>
             <p className="text-xs text-[#94A3B8] sm:text-sm">
-              Convert and track ETB, USD, EUR and GBP
+              Convert and track exchange rates, with ETB in focus
             </p>
           </div>
         </div>
