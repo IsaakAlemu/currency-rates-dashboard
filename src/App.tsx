@@ -13,7 +13,7 @@ import {
 } from './services/frankfurter';
 
 const DEFAULT_FROM: CurrencyCode = 'USD';
-const DEFAULT_TO: CurrencyCode = 'ETB';
+const DEFAULT_TO: CurrencyCode = 'EUR';
 const DEFAULT_AMOUNT = '100';
 const DEFAULT_RANGE: ChartRange = '30D';
 
@@ -189,7 +189,7 @@ export function App() {
               Currency Rates Dashboard
             </h1>
             <p className="text-xs text-[#94A3B8] sm:text-sm">
-              Convert and track exchange rates, with ETB in focus
+              Convert and track exchange rates
             </p>
           </div>
         </div>

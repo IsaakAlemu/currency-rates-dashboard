@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { pairKey, type CurrencyPair } from '../hooks/useWatchlist';
 import {
   fetchHistoricalRates,
+  formatExchangeRate,
+  formatSignedRateChange,
   getCurrencyBadgeStyle,
   isNoRateDataError,
   type CurrencyCode,
@@ -13,12 +15,12 @@ type SortColumn = 'pair' | 'rate' | 'change';
 type SortDirection = 'asc' | 'desc';
 
 const POPULAR_PAIRS: readonly CurrencyPair[] = [
-  { base: 'USD', quote: 'ETB' },
-  { base: 'EUR', quote: 'ETB' },
-  { base: 'GBP', quote: 'ETB' },
   { base: 'USD', quote: 'EUR' },
   { base: 'GBP', quote: 'USD' },
-  { base: 'EUR', quote: 'GBP' },
+  { base: 'USD', quote: 'JPY' },
+  { base: 'USD', quote: 'CHF' },
+  { base: 'AUD', quote: 'USD' },
+  { base: 'USD', quote: 'CAD' },
 ];
 
 interface RowFetchState {
@@ -37,25 +39,6 @@ interface WatchlistCardProps {
   onSelectPair: (base: CurrencyCode, quote: CurrencyCode) => void;
   onSavePair: (base: CurrencyCode, quote: CurrencyCode) => void;
   onRemovePair: (base: CurrencyCode, quote: CurrencyCode) => void;
-}
-
-function formatTableRate(rate: number): string {
-  const maxDigits = rate >= 1 ? 2 : 4;
-  return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: maxDigits,
-  }).format(rate);
-}
-
-function formatSignedAbs(diff: number): string {
-  const sign = diff > 0 ? '+' : diff < 0 ? '-' : '';
-  const abs = Math.abs(diff);
-  const maxDigits = abs >= 1 ? 2 : 4;
-  const formatted = new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: maxDigits,
-  }).format(abs);
-  return `${sign}${formatted}`;
 }
 
 function RowSparkline({
@@ -507,7 +490,7 @@ export function WatchlistCard({
                           ) : isError ? (
                             <span className="text-xs font-normal text-red-300">Error</span>
                           ) : metrics ? (
-                            formatTableRate(metrics.latestRate)
+                            formatExchangeRate(metrics.latestRate)
                           ) : null}
                         </td>
 
@@ -544,7 +527,7 @@ export function WatchlistCard({
                                     ? '↓'
                                     : '•'}
                               </span>
-                              {formatSignedAbs(metrics.absChange)} (
+                              {formatSignedRateChange(metrics.absChange, metrics.latestRate)} (
                               {metrics.pctChange >= 0 ? '+' : ''}
                               {metrics.pctChange.toFixed(2)}%)
                             </span>
@@ -646,7 +629,7 @@ export function WatchlistCard({
                         ) : isError ? (
                           <span className="text-xs font-normal text-red-300">Error</span>
                         ) : metrics ? (
-                          formatTableRate(metrics.latestRate)
+                          formatExchangeRate(metrics.latestRate)
                         ) : null}
                       </div>
                     </div>
@@ -691,7 +674,7 @@ export function WatchlistCard({
                                   ? '↓'
                                   : '•'}
                             </span>
-                            {formatSignedAbs(metrics.absChange)} (
+                            {formatSignedRateChange(metrics.absChange, metrics.latestRate)} (
                             {metrics.pctChange >= 0 ? '+' : ''}
                             {metrics.pctChange.toFixed(2)}%)
                           </span>

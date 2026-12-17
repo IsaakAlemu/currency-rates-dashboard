@@ -1,4 +1,4 @@
-export const POPULAR_CURRENCY_CODES = ['ETB', 'USD', 'EUR', 'GBP'] as const;
+export const POPULAR_CURRENCY_CODES = ['USD', 'EUR', 'GBP', 'JPY'] as const;
 
 export type CurrencyCode = string;
 
@@ -9,10 +9,10 @@ export interface CurrencyInfo {
 }
 
 export const FALLBACK_CURRENCIES: readonly CurrencyInfo[] = [
-  { code: 'ETB', name: 'Ethiopian Birr', symbol: 'Br' },
   { code: 'USD', name: 'US Dollar', symbol: '$' },
   { code: 'EUR', name: 'Euro', symbol: '€' },
   { code: 'GBP', name: 'British Pound', symbol: '£' },
+  { code: 'JPY', name: 'Japanese Yen', symbol: '¥' },
 ];
 
 export interface BadgeStyle {
@@ -22,9 +22,9 @@ export interface BadgeStyle {
 
 const KNOWN_BADGE_STYLES: Record<string, BadgeStyle> = {
   USD: { badgeBg: 'bg-[#1677FF]', badgeText: 'text-white' },
-  ETB: { badgeBg: 'bg-[#10B981]', badgeText: 'text-[#052E16]' },
   EUR: { badgeBg: 'bg-[#6366F1]', badgeText: 'text-white' },
   GBP: { badgeBg: 'bg-[#F59E0B]', badgeText: 'text-[#1E1B06]' },
+  JPY: { badgeBg: 'bg-[#10B981]', badgeText: 'text-[#052E16]' },
 };
 
 const PALETTE_BADGE_STYLES: readonly BadgeStyle[] = [
@@ -71,6 +71,27 @@ export function sanitizeAmountInput(raw: string): string {
   return cleaned.slice(0, dotIndex + 1) + cleaned.slice(dotIndex + 1).replace(/\./g, '');
 }
 
+export function formatExchangeRate(rate: number): string {
+  if (rate === 1) return '1';
+  const decimals = rate < 0.1 ? 5 : rate < 10 ? 4 : 2;
+  return new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(rate);
+}
+
+export function formatSignedRateChange(diff: number, referenceRate?: number): string {
+  const sign = diff > 0 ? '+' : diff < 0 ? '-' : '';
+  const abs = Math.abs(diff);
+  const scale = referenceRate !== undefined ? Math.min(abs || referenceRate, referenceRate) : abs;
+  const decimals = abs > 0 && abs < 0.001 ? 5 : scale < 10 ? 4 : 2;
+  const formatted = new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(abs);
+  return `${sign}${formatted}`;
+}
+
 export interface ExchangeRateData {
   date: string;
   base: CurrencyCode;
@@ -105,9 +126,9 @@ interface CachedCurrencies {
 const RATE_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 const CURRENCIES_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
-const STORAGE_KEY_PREFIX = 'birr_rates_v1_';
-const HISTORY_STORAGE_KEY_PREFIX = 'birr_rates_hist_v1_';
-const CURRENCIES_STORAGE_KEY = 'birr_rates_currencies_v1';
+const STORAGE_KEY_PREFIX = 'fx_rates_v1_';
+const HISTORY_STORAGE_KEY_PREFIX = 'fx_rates_hist_v1_';
+const CURRENCIES_STORAGE_KEY = 'fx_rates_currencies_v1';
 
 const memoryCache = new Map<string, CachedRate>();
 const historyMemoryCache = new Map<string, CachedHistory>();

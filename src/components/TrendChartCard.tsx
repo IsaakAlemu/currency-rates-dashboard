@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import {
   CHART_RANGES,
   fetchHistoricalRates,
+  formatExchangeRate,
+  formatSignedRateChange,
   isNoRateDataError,
   type ChartRange,
   type CurrencyCode,
@@ -15,23 +17,11 @@ interface TrendChartCardProps {
   onRangeChange: (range: ChartRange) => void;
 }
 
-function formatRateValue(rate: number): string {
-  const maxDigits = rate >= 1 ? 2 : 5;
+function formatYAxisTick(value: number, decimals: number): string {
   return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: maxDigits,
-  }).format(rate);
-}
-
-function formatSignedChange(diff: number): string {
-  const sign = diff > 0 ? '+' : diff < 0 ? '-' : '';
-  const abs = Math.abs(diff);
-  const maxDigits = abs >= 1 ? 2 : abs >= 0.01 ? 4 : 5;
-  const formatted = new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: maxDigits,
-  }).format(abs);
-  return `${sign}${formatted}`;
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(value);
 }
 
 function formatAxisDate(isoDate: string, compact: boolean): string {
@@ -200,11 +190,16 @@ export function TrendChartCard({
   const yRange = yMax - yMin || 1;
 
   const yTickCount = 5;
+  const tickStep = yRange / (yTickCount - 1);
+  const baseDecimals = yMax < 10 ? 4 : 2;
+  const stepDecimals = tickStep > 0 ? Math.max(0, Math.ceil(-Math.log10(tickStep)) + 1) : baseDecimals;
+  const yTickDecimals = Math.min(6, Math.max(baseDecimals, stepDecimals));
+
   const yTicks = Array.from({ length: yTickCount }, (_, i) => {
     const ratio = i / (yTickCount - 1);
     const value = yMax - ratio * yRange;
     const y = padTop + ratio * plotHeight;
-    return { value, y };
+    return { value, y, label: formatYAxisTick(value, yTickDecimals) };
   });
 
   const coords = points.map((pt, index) => {
@@ -288,7 +283,7 @@ export function TrendChartCard({
       : null;
 
   const chartAriaLabel = hasData
-    ? `${fromCurrency} to ${toCurrency} exchange rate over ${range}. Start rate ${formatRateValue(startRate)}, end rate ${formatRateValue(endRate)}, change ${formatSignedChange(absChange)} (${pctChange >= 0 ? '+' : ''}${pctChange.toFixed(2)}%). Use left and right arrow keys to inspect daily rates.`
+    ? `${fromCurrency} to ${toCurrency} exchange rate over ${range}. Start rate ${formatExchangeRate(startRate)}, end rate ${formatExchangeRate(endRate)}, change ${formatSignedRateChange(absChange, endRate)} (${pctChange >= 0 ? '+' : ''}${pctChange.toFixed(2)}%). Use left and right arrow keys to inspect daily rates.`
     : `${fromCurrency} to ${toCurrency} exchange rate trend chart for ${range}.`;
 
   return (
@@ -348,32 +343,32 @@ export function TrendChartCard({
             <div>
               <div className="text-[11px] font-medium text-[#94A3B8]">Latest</div>
               <div className="mt-0.5 text-sm font-semibold text-white tabular-nums">
-                {formatRateValue(endRate)}
+                {formatExchangeRate(endRate)}
               </div>
             </div>
             <div>
               <div className="text-[11px] font-medium text-[#94A3B8]">Change ({range})</div>
               <div className={`mt-0.5 text-sm font-semibold tabular-nums ${changeColorClass}`}>
-                {formatSignedChange(absChange)} ({pctChange >= 0 ? '+' : ''}
+                {formatSignedRateChange(absChange, endRate)} ({pctChange >= 0 ? '+' : ''}
                 {pctChange.toFixed(2)}%)
               </div>
             </div>
             <div>
               <div className="text-[11px] font-medium text-[#94A3B8]">High</div>
               <div className="mt-0.5 text-sm font-semibold text-white tabular-nums">
-                {formatRateValue(highRate)}
+                {formatExchangeRate(highRate)}
               </div>
             </div>
             <div>
               <div className="text-[11px] font-medium text-[#94A3B8]">Low</div>
               <div className="mt-0.5 text-sm font-semibold text-white tabular-nums">
-                {formatRateValue(lowRate)}
+                {formatExchangeRate(lowRate)}
               </div>
             </div>
             <div>
               <div className="text-[11px] font-medium text-[#94A3B8]">Average</div>
               <div className="mt-0.5 text-sm font-semibold text-white tabular-nums">
-                {formatRateValue(avgRate)}
+                {formatExchangeRate(avgRate)}
               </div>
             </div>
           </>
@@ -478,7 +473,7 @@ export function TrendChartCard({
                     fontSize="11"
                     className="tabular-nums"
                   >
-                    {formatRateValue(tick.value)}
+                    {tick.label}
                   </text>
                 </g>
               ))}
@@ -559,7 +554,7 @@ export function TrendChartCard({
                 className="pointer-events-none absolute z-20 -translate-x-1/2 rounded-lg border border-[#2A3548] bg-[#131A26]/95 px-2.5 py-1.5 text-xs shadow-lg backdrop-blur-sm"
               >
                 <div className="whitespace-nowrap font-semibold text-white tabular-nums">
-                  1 {fromCurrency} = {formatRateValue(activeCoord.point.rate)} {toCurrency}
+                  1 {fromCurrency} = {formatExchangeRate(activeCoord.point.rate)} {toCurrency}
                 </div>
                 <div className="whitespace-nowrap text-[11px] text-[#94A3B8]">
                   {formatTooltipDate(activeCoord.point.date)}

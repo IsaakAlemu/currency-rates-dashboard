@@ -7,7 +7,7 @@ export interface CurrencyPair {
 }
 
 export const WATCHLIST_MAX_ITEMS = 10;
-const WATCHLIST_STORAGE_KEY = 'birr_rates_watchlist_v1';
+const WATCHLIST_STORAGE_KEY = 'fx_rates_watchlist_v1';
 
 function isValidCurrency(value: unknown): value is CurrencyCode {
   return typeof value === 'string' && /^[A-Z]{2,5}$/.test(value);

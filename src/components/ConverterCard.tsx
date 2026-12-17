@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import {
   fetchExchangeRate,
+  formatExchangeRate,
   isNoRateDataError,
   sanitizeAmountInput,
   type CurrencyCode,
@@ -14,15 +15,6 @@ function formatConvertedAmount(value: number): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(value);
-}
-
-function formatUnitRate(rate: number): string {
-  if (rate === 1) return '1';
-  const maxDigits = rate >= 1 ? 2 : 5;
-  return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: maxDigits,
-  }).format(rate);
 }
 
 interface ConverterCardProps {
@@ -311,7 +303,7 @@ export function ConverterCard({
         ) : rateData ? (
           <>
             <span className="font-medium text-[#E2E8F0] tabular-nums">
-              1 {rateData.base} = {formatUnitRate(rateData.rate)} {rateData.quote}
+              1 {rateData.base} = {formatExchangeRate(rateData.rate)} {rateData.quote}
             </span>
             <span className="shrink-0 text-xs text-[#94A3B8] tabular-nums">
               {fromCurrency === toCurrency ? '1:1 rate' : `Date: ${rateData.date}`}

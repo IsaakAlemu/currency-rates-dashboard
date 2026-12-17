@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
   <defs>
-    <linearGradient id="birr-bg" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+    <linearGradient id="fx-bg" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#3B82F6" />
       <stop offset="100%" stop-color="#1677FF" />
     </linearGradient>
   </defs>
-  <rect width="32" height="32" rx="8" fill="url(#birr-bg)" />
+  <rect width="32" height="32" rx="8" fill="url(#fx-bg)" />
   <path
     d="M9 11.5H22.5M22.5 11.5L19 8M22.5 11.5L19 15M23 20.5H9.5M9.5 20.5L13 17M9.5 20.5L13 24"
     stroke="#FFFFFF"

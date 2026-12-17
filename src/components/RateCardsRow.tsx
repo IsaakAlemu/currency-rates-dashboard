@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
   fetchHistoricalRates,
+  formatExchangeRate,
+  formatSignedRateChange,
   getCurrencyBadgeStyle,
   isNoRateDataError,
   type CurrencyCode,
@@ -18,31 +20,12 @@ interface PairSpec {
   quote: CurrencyCode;
 }
 
-const FEATURED_PAIR: PairSpec = { base: 'USD', quote: 'ETB' };
+const FEATURED_PAIR: PairSpec = { base: 'USD', quote: 'EUR' };
 const SECONDARY_PAIRS: readonly PairSpec[] = [
-  { base: 'EUR', quote: 'ETB' },
-  { base: 'GBP', quote: 'ETB' },
-  { base: 'USD', quote: 'EUR' },
+  { base: 'GBP', quote: 'USD' },
+  { base: 'USD', quote: 'JPY' },
+  { base: 'USD', quote: 'CHF' },
 ];
-
-function formatCardRate(rate: number): string {
-  const maxDigits = rate >= 1 ? 2 : 4;
-  return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: maxDigits,
-  }).format(rate);
-}
-
-function formatSignedAbs(diff: number): string {
-  const sign = diff > 0 ? '+' : diff < 0 ? '-' : '';
-  const abs = Math.abs(diff);
-  const maxDigits = abs >= 1 ? 2 : 4;
-  const formatted = new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: maxDigits,
-  }).format(abs);
-  return `${sign}${formatted}`;
-}
 
 function usePair30D(base: CurrencyCode, quote: CurrencyCode) {
   const [retryCount, setRetryCount] = useState(0);
@@ -248,7 +231,7 @@ function SmallRateCard({
   const isUp = diff > 0;
   const isDown = diff < 0;
 
-  const ariaSummary = `${base} to ${quote}. Latest rate ${formatCardRate(endPoint.rate)}. 30-day change ${pct >= 0 ? 'up' : 'down'} ${Math.abs(pct).toFixed(2)} percent. Select to load in converter and chart.`;
+  const ariaSummary = `${base} to ${quote}. Latest rate ${formatExchangeRate(endPoint.rate)}. 30-day change ${pct >= 0 ? 'up' : 'down'} ${Math.abs(pct).toFixed(2)} percent. Select to load in converter and chart.`;
 
   return (
     <button
@@ -282,7 +265,7 @@ function SmallRateCard({
 
       <div className="my-2 flex items-end justify-between gap-2">
         <span className="text-2xl font-bold tracking-tight text-white tabular-nums">
-          {formatCardRate(endPoint.rate)}
+          {formatExchangeRate(endPoint.rate)}
         </span>
         <MiniSparkline points={points} isUp={isUp} isDown={isDown} />
       </div>
@@ -315,7 +298,7 @@ function FeaturedBlueCard({
   if (isLoading) {
     return (
       <div
-        aria-label="Loading USD to ETB featured rate"
+        aria-label={`Loading ${base} to ${quote} featured rate`}
         className="flex min-h-[156px] flex-col justify-between rounded-2xl bg-gradient-to-br from-[#2563EB] via-[#1677FF] to-[#0E56D1] p-5 shadow-[0_16px_40px_rgba(22,119,255,0.28)] sm:p-6"
       >
         <div className="h-4 w-24 animate-pulse rounded bg-white/25 motion-reduce:animate-none" />
@@ -334,7 +317,9 @@ function FeaturedBlueCard({
         role="status"
         className="flex min-h-[156px] flex-col justify-between rounded-2xl bg-gradient-to-br from-[#2563EB] via-[#1677FF] to-[#0E56D1] p-5 text-white shadow-[0_16px_40px_rgba(22,119,255,0.28)] sm:p-6"
       >
-        <div className="text-sm font-medium text-white/90">USD to ETB</div>
+        <div className="text-sm font-medium text-white/90">
+          {base} to {quote}
+        </div>
         <p className="text-sm text-white/90">No rate data available for this pair</p>
       </div>
     );
@@ -344,10 +329,12 @@ function FeaturedBlueCard({
     return (
       <div
         role="region"
-        aria-label="USD to ETB rate error"
+        aria-label={`${base} to ${quote} rate error`}
         className="flex min-h-[156px] flex-col justify-between rounded-2xl bg-gradient-to-br from-[#2563EB] via-[#1677FF] to-[#0E56D1] p-5 text-white shadow-[0_16px_40px_rgba(22,119,255,0.28)] sm:p-6"
       >
-        <div className="text-sm font-medium text-white/90">USD to ETB</div>
+        <div className="text-sm font-medium text-white/90">
+          {base} to {quote}
+        </div>
         <p className="text-sm text-white/90">Unable to load featured rate.</p>
         <div>
           <button
@@ -369,7 +356,7 @@ function FeaturedBlueCard({
   const isUp = diff > 0;
   const isDown = diff < 0;
 
-  const ariaSummary = `USD to ETB. Latest rate ${formatCardRate(endPoint.rate)}. Rate date ${endPoint.date}. 30-day change ${formatSignedAbs(diff)} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%). Select to load in converter and chart.`;
+  const ariaSummary = `${base} to ${quote}. Latest rate ${formatExchangeRate(endPoint.rate)}. Rate date ${endPoint.date}. 30-day change ${formatSignedRateChange(diff, endPoint.rate)} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%). Select to load in converter and chart.`;
 
   return (
     <button
@@ -392,15 +379,17 @@ function FeaturedBlueCard({
       />
 
       <div className="relative flex items-center justify-between gap-2">
-        <span className="text-sm font-medium text-white/95">USD to ETB</span>
+        <span className="text-sm font-medium text-white/95">
+          {base} to {quote}
+        </span>
         <span className="rounded-md bg-black/20 px-2 py-0.5 text-[11px] font-semibold text-white/95">
           Featured
         </span>
       </div>
 
       <div className="relative my-2 text-3xl font-bold tracking-tight text-white tabular-nums sm:text-[32px]">
-        {formatCardRate(endPoint.rate)}{' '}
-        <span className="text-lg font-semibold text-white/90">ETB</span>
+        {formatExchangeRate(endPoint.rate)}{' '}
+        <span className="text-lg font-semibold text-white/90">{quote}</span>
       </div>
 
       <div className="relative flex flex-wrap items-center justify-between gap-2">
@@ -413,7 +402,7 @@ function FeaturedBlueCard({
           }`}
         >
           <span aria-hidden="true">{isUp ? '↑' : isDown ? '↓' : '•'}</span>
-          {formatSignedAbs(diff)} ({pct >= 0 ? '+' : ''}
+          {formatSignedRateChange(diff, endPoint.rate)} ({pct >= 0 ? '+' : ''}
           {pct.toFixed(2)}%)
         </span>
       </div>

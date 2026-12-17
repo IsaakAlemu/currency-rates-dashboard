@@ -1,6 +1,6 @@
 # Currency Rates Dashboard
 
-A responsive currency rates dashboard with live exchange rates, trend charts and a saved watchlist, with ETB in focus.
+A responsive currency rates dashboard with live exchange rates, trend charts and a saved watchlist.
 
 **Live demo:** [LIVE_URL_HERE](LIVE_URL_HERE)
 
@@ -8,9 +8,9 @@ A responsive currency rates dashboard with live exchange rates, trend charts and
 
 ## Features
 
-- **Currency converter** with an accessible searchable currency list (`ETB`, `USD`, `EUR`, `GBP`, and world currencies from Frankfurter)
+- **Currency converter** with an accessible searchable currency list (`USD`, `EUR`, `GBP`, `JPY`, and world currencies from Frankfurter)
 - **Trend chart** with `7D`, `30D`, `90D`, and `1Y` ranges, summary stats (latest, change, high, low, average), and mouse, touch, and keyboard inspection
-- **Rate cards** for `USD to ETB` and key pairs with 30-day sparklines and change indicators
+- **Rate cards** for `USD to EUR`, `GBP to USD`, `USD to JPY`, and `USD to CHF` with 30-day sparklines and change indicators
 - **Watchlist & Popular pairs** table stored in the browser (`localStorage`) with sorting and mobile stacked cards
 - **Shareable links** syncing the selected pair, amount, and chart range in URL query parameters with a **Copy link** button
 - **Resilient states** with fixed-height loading skeletons, retryable error states, and friendly handling for pairs with no rate data
