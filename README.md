@@ -1,32 +1,46 @@
-# React + TypeScript + Vite
+# Currency Rates Dashboard
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A responsive currency rates dashboard with live exchange rates, trend charts and a saved watchlist, with ETB in focus.
 
-Currently, two official plugins are available:
+**Live demo:** [LIVE_URL_HERE](LIVE_URL_HERE)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+![Currency Rates Dashboard screenshot](docs/screenshot.png)
 
-## React Compiler
+## Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **Currency converter** with an accessible searchable currency list (`ETB`, `USD`, `EUR`, `GBP`, and world currencies from Frankfurter)
+- **Trend chart** with `7D`, `30D`, `90D`, and `1Y` ranges, summary stats (latest, change, high, low, average), and mouse, touch, and keyboard inspection
+- **Rate cards** for `USD to ETB` and key pairs with 30-day sparklines and change indicators
+- **Watchlist & Popular pairs** table stored in the browser (`localStorage`) with sorting and mobile stacked cards
+- **Shareable links** syncing the selected pair, amount, and chart range in URL query parameters with a **Copy link** button
+- **Resilient states** with fixed-height loading skeletons, retryable error states, and friendly handling for pairs with no rate data
+- **Keyboard accessible** controls, ARIA combobox/tablist patterns, visible focus rings, and `prefers-reduced-motion` support
 
-## Expanding the Oxlint configuration
+## Tech stack
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+- React 19
+- TypeScript
+- Tailwind CSS
+- Vite
+- Plain SVG charts (no chart library)
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+## Getting started
+
+```bash
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Build for production:
+
+```bash
+npm run build
+```
+
+## Data
+
+Rates from the [Frankfurter API](https://frankfurter.dev). Mid-market reference rates updated daily. Not a bank's buy or sell rate.
+
+## Credits
+
+Design based on '[Crypto Portfolio Dashboards](https://www.figma.com/community/file/1436420496189660959/crypto-portfolio-dashboards)' by Quang Kiet, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Rebuilt in React, TypeScript and Tailwind with changed content and live exchange-rate data.
