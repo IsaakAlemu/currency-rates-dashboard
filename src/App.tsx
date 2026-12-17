@@ -2,20 +2,45 @@ import { useState } from 'react';
 import { ConverterCard } from './components/ConverterCard';
 import { RateCardsRow } from './components/RateCardsRow';
 import { TrendChartCard } from './components/TrendChartCard';
+import { WatchlistCard } from './components/WatchlistCard';
+import { useWatchlist } from './hooks/useWatchlist';
 import type { CurrencyCode } from './services/frankfurter';
 
 export function App() {
   const [fromCurrency, setFromCurrency] = useState<CurrencyCode>('USD');
   const [toCurrency, setToCurrency] = useState<CurrencyCode>('ETB');
 
+  const {
+    savedPairs,
+    storageUnavailable,
+    limitReachedMessage,
+    isPairSaved,
+    addPair,
+    removePair,
+    togglePair,
+    clearLimitMessage,
+  } = useWatchlist();
+
   const handleSwapCurrencies = () => {
     setFromCurrency(toCurrency);
     setToCurrency(fromCurrency);
+    clearLimitMessage();
   };
 
   const handleSelectPair = (from: CurrencyCode, to: CurrencyCode) => {
     setFromCurrency(from);
     setToCurrency(to);
+    clearLimitMessage();
+  };
+
+  const handleFromCurrencyChange = (currency: CurrencyCode) => {
+    setFromCurrency(currency);
+    clearLimitMessage();
+  };
+
+  const handleToCurrencyChange = (currency: CurrencyCode) => {
+    setToCurrency(currency);
+    clearLimitMessage();
   };
 
   return (
@@ -62,15 +87,30 @@ export function App() {
             <ConverterCard
               fromCurrency={fromCurrency}
               toCurrency={toCurrency}
-              onFromCurrencyChange={setFromCurrency}
-              onToCurrencyChange={setToCurrency}
+              onFromCurrencyChange={handleFromCurrencyChange}
+              onToCurrencyChange={handleToCurrencyChange}
               onSwapCurrencies={handleSwapCurrencies}
+              isPairSaved={isPairSaved(fromCurrency, toCurrency)}
+              onToggleSavePair={() => togglePair(fromCurrency, toCurrency)}
+              limitReachedMessage={limitReachedMessage}
             />
           </div>
           <div className="order-2 lg:order-1 lg:col-span-8">
             <TrendChartCard fromCurrency={fromCurrency} toCurrency={toCurrency} />
           </div>
         </div>
+
+        <WatchlistCard
+          savedPairs={savedPairs}
+          fromCurrency={fromCurrency}
+          toCurrency={toCurrency}
+          storageUnavailable={storageUnavailable}
+          limitReachedMessage={limitReachedMessage}
+          isPairSaved={isPairSaved}
+          onSelectPair={handleSelectPair}
+          onSavePair={addPair}
+          onRemovePair={removePair}
+        />
       </main>
 
       {/* Footer */}

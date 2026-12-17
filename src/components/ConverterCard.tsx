@@ -35,6 +35,9 @@ interface ConverterCardProps {
   onFromCurrencyChange: (currency: CurrencyCode) => void;
   onToCurrencyChange: (currency: CurrencyCode) => void;
   onSwapCurrencies: () => void;
+  isPairSaved: boolean;
+  onToggleSavePair: () => void;
+  limitReachedMessage: string | null;
 }
 
 export function ConverterCard({
@@ -43,6 +46,9 @@ export function ConverterCard({
   onFromCurrencyChange,
   onToCurrencyChange,
   onSwapCurrencies,
+  isPairSaved,
+  onToggleSavePair,
+  limitReachedMessage,
 }: ConverterCardProps) {
   const amountInputId = useId();
   const fromSelectId = useId();
@@ -100,13 +106,37 @@ export function ConverterCard({
       aria-labelledby="converter-heading"
       className="mx-auto w-full max-w-[480px] rounded-2xl border border-[#1E2634] bg-[#0D121B] p-5 shadow-[0_20px_50px_rgba(0,0,0,0.45)] sm:p-6 lg:max-w-none"
     >
-      <div className="mb-5 flex items-center justify-between">
+      <div className="mb-5 flex items-center justify-between gap-2">
         <h2 id="converter-heading" className="text-lg font-semibold tracking-tight text-white">
           Currency Converter
         </h2>
-        <span className="rounded-md border border-[#222B3B] bg-[#141B26] px-2.5 py-1 text-xs font-medium text-[#94A3B8]">
-          Mid-market
-        </span>
+        <button
+          type="button"
+          onClick={onToggleSavePair}
+          disabled={fromCurrency === toCurrency}
+          aria-pressed={isPairSaved}
+          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1677FF] disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none ${
+            isPairSaved
+              ? 'border-[#1677FF]/60 bg-[#1677FF]/15 text-[#60A5FA] hover:bg-[#1677FF]/25'
+              : 'border-[#222B3B] bg-[#141B26] text-[#CBD5E1] hover:border-[#334155] hover:text-white'
+          }`}
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            fill={isPairSaved ? 'currentColor' : 'none'}
+            className="h-3.5 w-3.5"
+          >
+            <path
+              d="M10 2.5L12.3175 7.195L17.5 7.9525L13.75 11.605L14.635 16.7675L10 14.3275L5.365 16.7675L6.25 11.605L2.5 7.9525L7.6825 7.195L10 2.5Z"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          {isPairSaved ? 'Saved' : 'Save pair'}
+        </button>
       </div>
 
       <div className="relative flex flex-col gap-2">
@@ -238,6 +268,13 @@ export function ConverterCard({
             Try again
           </button>
         </div>
+      )}
+
+      {/* Limit reached message */}
+      {limitReachedMessage && (
+        <p role="status" className="mt-3 text-xs font-medium text-amber-300">
+          {limitReachedMessage}
+        </p>
       )}
 
       {/* Disclaimer */}
