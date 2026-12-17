@@ -67,6 +67,7 @@ const STORAGE_KEY_PREFIX = 'birr_rates_v1_';
 const HISTORY_STORAGE_KEY_PREFIX = 'birr_rates_hist_v1_';
 const memoryCache = new Map<string, CachedRate>();
 const historyMemoryCache = new Map<string, CachedHistory>();
+const inFlightHistoryRequests = new Map<string, Promise<HistoricalRatePoint[]>>();
 
 function getPairKey(base: CurrencyCode, quote: CurrencyCode): string {
   return `${base}_${quote}`;
@@ -270,41 +271,60 @@ export async function fetchHistoricalRates(
       historyMemoryCache.set(cacheKey, storageEntry);
       return storageEntry.points;
     }
+
+    const existingInFlight = inFlightHistoryRequests.get(cacheKey);
+    if (existingInFlight) {
+      return existingInFlight;
+    }
   }
 
   const { from, to } = getDateRangeForChart(range);
   const url = `https://api.frankfurter.dev/v2/rates?from=${from}&to=${to}&base=${base.toLowerCase()}&quotes=${quote.toLowerCase()}`;
-  const response = await fetch(url, { signal: options?.signal });
 
-  if (!response.ok) {
-    throw new Error(`Unable to fetch historical rates (HTTP ${response.status}).`);
+  const requestPromise = (async () => {
+    const response = await fetch(url, {
+      signal: options?.bypassCache ? options.signal : undefined,
+    });
+
+    if (!response.ok) {
+      throw new Error(`Unable to fetch historical rates (HTTP ${response.status}).`);
+    }
+
+    const payload: unknown = await response.json();
+    if (!Array.isArray(payload)) {
+      throw new Error('Received an unexpected response from the historical rates service.');
+    }
+
+    const points: HistoricalRatePoint[] = payload
+      .filter(
+        (item): item is { date: string; rate: number } =>
+          typeof item === 'object' &&
+          item !== null &&
+          typeof (item as Record<string, unknown>).date === 'string' &&
+          typeof (item as Record<string, unknown>).rate === 'number' &&
+          Number.isFinite((item as Record<string, unknown>).rate) &&
+          ((item as Record<string, unknown>).rate as number) > 0,
+      )
+      .map((item) => ({ date: item.date, rate: item.rate }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    if (points.length === 0) {
+      throw new Error('No historical rate data was available for this range.');
+    }
+
+    const entry: CachedHistory = { points, cachedAt: Date.now() };
+    historyMemoryCache.set(cacheKey, entry);
+    writeHistoryToLocalStorage(cacheKey, entry);
+
+    return points;
+  })();
+
+  if (!options?.bypassCache) {
+    inFlightHistoryRequests.set(cacheKey, requestPromise);
+    requestPromise.finally(() => {
+      inFlightHistoryRequests.delete(cacheKey);
+    });
   }
 
-  const payload: unknown = await response.json();
-  if (!Array.isArray(payload)) {
-    throw new Error('Received an unexpected response from the historical rates service.');
-  }
-
-  const points: HistoricalRatePoint[] = payload
-    .filter(
-      (item): item is { date: string; rate: number } =>
-        typeof item === 'object' &&
-        item !== null &&
-        typeof (item as Record<string, unknown>).date === 'string' &&
-        typeof (item as Record<string, unknown>).rate === 'number' &&
-        Number.isFinite((item as Record<string, unknown>).rate) &&
-        ((item as Record<string, unknown>).rate as number) > 0,
-    )
-    .map((item) => ({ date: item.date, rate: item.rate }))
-    .sort((a, b) => a.date.localeCompare(b.date));
-
-  if (points.length === 0) {
-    throw new Error('No historical rate data was available for this range.');
-  }
-
-  const entry: CachedHistory = { points, cachedAt: Date.now() };
-  historyMemoryCache.set(cacheKey, entry);
-  writeHistoryToLocalStorage(cacheKey, entry);
-
-  return points;
+  return requestPromise;
 }

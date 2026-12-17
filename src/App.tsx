@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ConverterCard } from './components/ConverterCard';
+import { RateCardsRow } from './components/RateCardsRow';
 import { TrendChartCard } from './components/TrendChartCard';
 import type { CurrencyCode } from './services/frankfurter';
 
@@ -10,6 +11,11 @@ export function App() {
   const handleSwapCurrencies = () => {
     setFromCurrency(toCurrency);
     setToCurrency(fromCurrency);
+  };
+
+  const handleSelectPair = (from: CurrencyCode, to: CurrencyCode) => {
+    setFromCurrency(from);
+    setToCurrency(to);
   };
 
   return (
@@ -44,7 +50,13 @@ export function App() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 sm:px-6 sm:py-10">
+      <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-6 px-4 py-6 sm:px-6 sm:py-10">
+        <RateCardsRow
+          fromCurrency={fromCurrency}
+          toCurrency={toCurrency}
+          onSelectPair={handleSelectPair}
+        />
+
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           <div className="order-1 lg:order-2 lg:col-span-4">
             <ConverterCard
